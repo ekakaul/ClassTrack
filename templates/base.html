@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}ClassTrack Attendance{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+    <nav class="bg-slate-900 text-white shadow">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex justify-between items-center">
+            <a href="/" class="font-bold text-lg tracking-tight">ClassTrack</a>
+            <div class="flex items-center space-x-4 text-sm">
+                <a href="/student" class="hover:text-emerald-400 transition">Student Portal</a>
+                <a href="/dashboard" class="hover:text-emerald-400 transition">Teacher Dashboard</a>
+                <a href="/reports" class="hover:text-emerald-400 transition">Reports</a>
+                {% if teacher_user %}
+                <span class="text-slate-400 hidden sm:inline">({{ teacher_user.name }})</span>
+                <a href="/logout" class="text-red-300 hover:text-red-200 transition">Logout</a>
+                {% elif student_user %}
+                <span class="text-slate-400 hidden sm:inline">({{ student_user.name }})</span>
+                <a href="/logout" class="text-red-300 hover:text-red-200 transition">Logout</a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-5xl w-full mx-auto px-4 py-8 flex-grow">
+        {% if message %}
+        <div class="mb-6 p-4 rounded-lg border {% if message_type == 'error' %}bg-red-50 border-red-200 text-red-800{% else %}bg-emerald-50 border-emerald-200 text-emerald-800{% endif %}">
+            {{ message }}
+        </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

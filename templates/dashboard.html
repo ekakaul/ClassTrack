@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Teacher Dashboard | ClassTrack{% endblock %}
+
+{% block content %}
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold">Teacher Dashboard</h1>
+        <p class="text-sm text-slate-500">Signed in as {{ teacher_user.name }} ({{ teacher_user.email }})</p>
+    </div>
+
+    <form method="get" action="/dashboard" class="flex items-center gap-2">
+        <input type="date" name="target_date" value="{{ selected_date }}"
+            class="px-3 py-1.5 border border-slate-300 rounded-lg text-sm bg-white">
+        <button type="submit" class="px-3 py-1.5 bg-slate-800 text-white text-sm rounded-lg hover:bg-slate-700">
+            Load Date
+        </button>
+    </form>
+</div>
+
+<!-- Create Class + Register User Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+    <!-- Create Class Session -->
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500 mb-3">Create Class Session</h2>
+        <form method="post" action="/web/sessions" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="text" name="course_code" required placeholder="Course Code (e.g. CS101)"
+                class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
+            <input type="text" name="title" required placeholder="Topic (e.g. Lecture 1)"
+                class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
+            <input type="date" name="date" value="{{ selected_date }}" required
+                class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+            <input type="time" name="cutoff_time" value="09:15" required title="Late Cutoff (UTC)"
+                class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+            <button type="submit" class="sm:col-span-2 py-2 px-4 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-lg transition">
+                + Create Class
+            </button>
+        </form>
+    </div>
+
+<!-- Register Student -->
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500 mb-3">Register Student</h2>
+        <form method="post" action="/web/users" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="text" name="name" required placeholder="Student Full Name"
+                class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
+            <input type="email" name="email" required placeholder="Student Email"
+                class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
+            <input type="text" name="password" value="student123" required placeholder="Initial Password"
+                class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
+            <button type="submit" class="py-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition">
+                + Add Student
+            </button>
+        </form>
+    </div>
+
+<!-- Class Selector Tabs -->
+{% if sessions %}
+<div class="flex flex-wrap items-center gap-2 mb-4">
+    {% for s in sessions %}
+    <a href="/dashboard?target_date={{ selected_date }}&session_id={{ s.id }}"
+       class="px-3.5 py-2 rounded-lg text-sm font-medium border transition {% if active_session and active_session.id == s.id %}bg-slate-900 text-white border-slate-900{% else %}bg-white text-slate-700 border-slate-300 hover:bg-slate-100{% endif %}">
+        {{ s.course_code }}: {{ s.title }}
+        {% if not s.is_open %}<span class="ml-1 text-xs opacity-75">(Closed)</span>{% endif %}
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Active Class Verification Roster -->
+{% if active_session %}
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+    <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <h3 class="font-bold text-slate-900">{{ active_session.course_code }} &mdash; {{ active_session.title }}</h3>
+            <p class="text-xs text-slate-500">Late cutoff: {{ active_session.cutoff_time.strftime('%H:%M') }} UTC</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <form method="post" action="/web/sessions/{{ active_session.id }}/toggle">
+                <input type="hidden" name="target_date" value="{{ selected_date }}">
+                <button type="submit" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-100">
+                    {% if active_session.is_open %}Close Check-In{% else %}Re-open Check-In{% endif %}
+                </button>
+            </form>
+
+            <form method="post" action="/web/sessions/{{ active_session.id }}/verify-all">
+                <input type="hidden" name="target_date" value="{{ selected_date }}">
+                <button type="submit" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white">
+                    Verify All Marked
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <table class="w-full text-left border-collapse text-sm">
+        <thead>
+            <tr class="bg-slate-100 border-b border-slate-200 text-slate-600">
+                <th class="py-3 px-4 font-semibold">Student</th>
+                <th class="py-3 px-4 font-semibold">Status</th>
+                <th class="py-3 px-4 font-semibold">Time</th>
+                <th class="py-3 px-4 font-semibold">Verification</th>
+                <th class="py-3 px-4 font-semibold text-right">Teacher Actions</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200">
+            {% for row in roster %}
+            <tr class="hover:bg-slate-50">
+                <td class="py-3 px-4">
+                    <div class="font-medium">{{ row.user.name }}</div>
+                    <div class="text-xs text-slate-400">{{ row.user.email }}</div>
+                </td>
+                <td class="py-3 px-4">
+                    {% if row.status == 'present' %}
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">Present</span>
+                    {% elif row.status == 'late' %}
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">Late</span>
+                    {% elif row.status == 'absent' %}
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">Absent</span>
+                    {% else %}
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">Not Marked</span>
+                    {% endif %}
+                </td>
+                <td class="py-3 px-4 text-slate-600">{{ row.check_in }}</td>
+                <td class="py-3 px-4">
+                    {% if row.log %}
+                        {% if row.log.verified %}
+                            <span class="text-xs font-semibold text-emerald-700">&#10003; Verified</span>
+                        {% else %}
+                            <span class="text-xs font-semibold text-amber-600">Pending Review</span>
+                        {% endif %}
+                    {% else %}
+                        <span class="text-xs text-slate-400">&mdash;</span>
+                    {% endif %}
+                </td>
+                <td class="py-3 px-4 text-right">
+                    <form method="post" action="/web/override" class="inline-flex gap-1">
+                        <input type="hidden" name="user_id" value="{{ row.user.id }}">
+                        <input type="hidden" name="session_id" value="{{ active_session.id }}">
+                        <input type="hidden" name="target_date" value="{{ selected_date }}">
+                        <button type="submit" name="status" value="present" class="px-2 py-1 text-xs rounded border border-emerald-300 text-emerald-700 hover:bg-emerald-50">Present</button>
+                        <button type="submit" name="status" value="late" class="px-2 py-1 text-xs rounded border border-amber-300 text-amber-700 hover:bg-amber-50">Late</button>
+                        <button type="submit" name="status" value="absent" class="px-2 py-1 text-xs rounded border border-red-300 text-red-700 hover:bg-red-50">Absent</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5" class="py-8 text-center text-slate-400">No students registered yet. Add students above!</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="bg-white p-8 rounded-xl border border-slate-200 text-center text-slate-500 text-sm">
+    No classes created for {{ selected_date }}. Use <strong>Create Class Session</strong> above to start taking attendance.
+</div>
+{% endif %}
+{% endblock %}

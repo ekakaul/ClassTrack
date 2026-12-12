@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Student Portal | ClassTrack{% endblock %}
+
+{% block content %}
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold">Welcome, {{ student_user.name }}</h1>
+        <p class="text-sm text-slate-500">{{ student_user.email }} &bull; Date: {{ today }}</p>
+    </div>
+</div>
+
+<!-- Open Classes Today -->
+<h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500 mb-3">Today's Classes</h2>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+    {% for item in classes %}
+    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex flex-col justify-between">
+        <div>
+            <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                    {{ item.session.course_code }}
+                </span>
+                <span class="text-xs text-slate-500">
+                    Cutoff: {{ item.session.cutoff_time.strftime('%H:%M') }} UTC
+                </span>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 mt-1">{{ item.session.title }}</h3>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+            {% if item.log %}
+                <div class="text-sm">
+                    Marked <span class="font-semibold uppercase">{{ item.log.status }}</span>
+                    {% if item.log.verified %}
+                        <span class="ml-2 px-2 py-0.5 text-xs rounded-full bg-emerald-100 text-emerald-800 font-medium">Verified by Teacher</span>
+                    {% else %}
+                        <span class="ml-2 px-2 py-0.5 text-xs rounded-full bg-amber-100 text-amber-800 font-medium">Pending Teacher Review</span>
+                    {% endif %}
+                </div>
+            {% elif item.session.is_open %}
+                <form method="post" action="/student/mark" class="w-full">
+                    <input type="hidden" name="session_id" value="{{ item.session.id }}">
+                    <button type="submit"
+                        class="w-full py-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition">
+                        Mark My Attendance
+                    </button>
+                </form>
+            {% else %}
+                <span class="text-xs font-medium text-red-600">Class attendance closed by teacher</span>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="md:col-span-2 bg-white p-6 rounded-xl border border-slate-200 text-center text-slate-400 text-sm">
+        No classes scheduled for today ({{ today }}).
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Student's Personal Attendance History -->
+<h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500 mb-3">My Attendance History</h2>
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+    <table class="w-full text-left border-collapse text-sm">
+        <thead>
+            <tr class="bg-slate-100 border-b border-slate-200 text-slate-600">
+                <th class="py-3 px-4 font-semibold">Date</th>
+                <th class="py-3 px-4 font-semibold">Course</th>
+                <th class="py-3 px-4 font-semibold">Class</th>
+                <th class="py-3 px-4 font-semibold">Status</th>
+                <th class="py-3 px-4 font-semibold text-right">Teacher Verification</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200">
+            {% for h in history %}
+            <tr>
+                <td class="py-3 px-4 text-slate-600">{{ h.date }}</td>
+                <td class="py-3 px-4 font-medium">{{ h.session.course_code }}</td>
+                <td class="py-3 px-4">{{ h.session.title }}</td>
+                <td class="py-3 px-4 uppercase font-semibold text-xs">{{ h.status }}</td>
+                <td class="py-3 px-4 text-right">
+                    {% if h.verified %}
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">Verified</span>
+                    {% else %}
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">Pending</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5" class="py-6 text-center text-slate-400">No attendance records yet.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

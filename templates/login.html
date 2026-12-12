@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Teacher Login | ClassTrack{% endblock %}
+
+{% block content %}
+<div class="max-w-sm mx-auto bg-white p-6 rounded-xl shadow-sm border border-slate-200 mt-8">
+    <h1 class="text-xl font-bold mb-1">Teacher Login</h1>
+    <p class="text-sm text-slate-500 mb-6">Sign in with your registered teacher email and password.</p>
+
+    <form method="post" action="/login" class="space-y-4">
+        <div>
+            <label for="email" class="block text-sm font-medium text-slate-700 mb-1">Teacher Email</label>
+            <input type="email" id="email" name="email" required placeholder="teacher@university.edu"
+                class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900">
+        </div>
+        <div>
+            <label for="password" class="block text-sm font-medium text-slate-700 mb-1">Password</label>
+            <input type="password" id="password" name="password" required placeholder="••••••••"
+                class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900">
+        </div>
+        <button type="submit"
+            class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-medium rounded-lg transition">
+            Sign In as Teacher
+        </button>
+    </form>
+
+    <div class="mt-4 pt-4 border-t border-slate-100 text-center">
+        <a href="/student/login" class="text-xs text-slate-500 hover:text-slate-800">Are you a student? Sign in to Student Portal &rarr;</a>
+    </div>
+</div>
+{% endblock %}
