@@ -537,6 +537,13 @@ def web_override_attendance(
     status_val: str = Form(..., alias="status"),
     db: Session = Depends(get_db),
 ):
+    if status_val not in ("present", "late", "absent"):
+        err = quote("Invalid attendance status.")
+        return RedirectResponse(
+            url=f"/dashboard?target_date={target_date.isoformat()}&session_id={session_id}&msg={err}&msg_type=error",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
+
     log = (
         db.query(models.AttendanceLog)
         .filter(
@@ -749,6 +756,12 @@ def reports_page(
     )
 
 
+def sanitize_csv_cell(value: str) -> str:
+    if value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return f"'{value}"
+    return value
+
+
 @app.get("/reports/export.csv", dependencies=[Depends(require_teacher)])
 def export_attendance_csv(
     start_date: Optional[date] = None,
@@ -783,8 +796,8 @@ def export_attendance_csv(
     for item in summary:
         writer.writerow(
             [
-                item["name"],
-                item["email"],
+                sanitize_csv_cell(item["name"]),
+                sanitize_csv_cell(item["email"]),
                 item["present"],
                 item["late"],
                 item["absent"],
