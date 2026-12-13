@@ -1,9 +1,9 @@
 .venv/
 venv/
 __pycache__/
-*.py[cod]
+*.pyc
 *.db
-.pytest_cache/
-.vscode/
+*.sqlite3
 .env
-*.egg-info/
+.pytest_cache/
+EOF*.egg-info/

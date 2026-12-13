@@ -26,18 +26,23 @@ API_KEY = os.getenv("API_KEY", "dev-api-key-12345")
 TEACHER_NAME = os.getenv("TEACHER_NAME", "Prof. Sharma")
 TEACHER_EMAIL = os.getenv("TEACHER_EMAIL", "teacher@university.edu").strip().lower()
 TEACHER_PASSWORD = os.getenv("TEACHER_PASSWORD", "teacher123")
+DEFAULTER_THRESHOLD = 75.0
 
 
 def hash_password(raw_password: str) -> str:
     salt = secrets.token_hex(16)
-    digest = hashlib.pbkdf2_hmac("sha256", raw_password.encode(), salt.encode(), 100_000).hex()
+    digest = hashlib.pbkdf2_hmac(
+        "sha256", raw_password.encode(), salt.encode(), 100_000
+    ).hex()
     return f"{salt}${digest}"
 
 
 def verify_password(raw_password: str, stored_hash: str) -> bool:
     try:
         salt, digest = stored_hash.split("$", 1)
-        check = hashlib.pbkdf2_hmac("sha256", raw_password.encode(), salt.encode(), 100_000).hex()
+        check = hashlib.pbkdf2_hmac(
+            "sha256", raw_password.encode(), salt.encode(), 100_000
+        ).hex()
         return secrets.compare_digest(check, digest)
     except ValueError:
         return False
@@ -47,7 +52,9 @@ def seed_default_teacher():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
-        existing = db.query(models.User).filter(models.User.email == TEACHER_EMAIL).first()
+        existing = (
+            db.query(models.User).filter(models.User.email == TEACHER_EMAIL).first()
+        )
         if not existing:
             db.add(
                 models.User(
@@ -68,7 +75,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="ClassTrack Attendance System", version="2.2.0", lifespan=lifespan)
+app = FastAPI(title="ClassTrack Attendance System", version="2.3.0", lifespan=lifespan)
 templates = Jinja2Templates(directory="templates")
 
 app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY, same_site="lax")
@@ -136,7 +143,9 @@ def logout(request: Request):
     request.session.clear()
     msg = quote("Signed out successfully.")
     target = "/login" if was_teacher else "/student/login"
-    return RedirectResponse(url=f"{target}?msg={msg}", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(
+        url=f"{target}?msg={msg}", status_code=status.HTTP_303_SEE_OTHER
+    )
 
 
 # ==========================================
@@ -172,7 +181,9 @@ def student_login_submit(
 ):
     user = (
         db.query(models.User)
-        .filter(models.User.email == email.strip().lower(), models.User.role == "student")
+        .filter(
+            models.User.email == email.strip().lower(), models.User.role == "student"
+        )
         .first()
     )
     if not user or not verify_password(password, user.password_hash):
@@ -246,14 +257,24 @@ def student_mark_attendance(
             status_code=status.HTTP_303_SEE_OTHER,
         )
 
-    class_session = db.query(models.ClassSession).filter(models.ClassSession.id == session_id).first()
+    class_session = (
+        db.query(models.ClassSession)
+        .filter(models.ClassSession.id == session_id)
+        .first()
+    )
     if not class_session:
         err = quote("Class session not found.")
-        return RedirectResponse(url=f"/student?msg={err}&msg_type=error", status_code=status.HTTP_303_SEE_OTHER)
+        return RedirectResponse(
+            url=f"/student?msg={err}&msg_type=error",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
 
     if not class_session.is_open:
         err = quote("Attendance for this class has been closed by the teacher.")
-        return RedirectResponse(url=f"/student?msg={err}&msg_type=error", status_code=status.HTTP_303_SEE_OTHER)
+        return RedirectResponse(
+            url=f"/student?msg={err}&msg_type=error",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
 
     existing = (
         db.query(models.AttendanceLog)
@@ -265,7 +286,10 @@ def student_mark_attendance(
     )
     if existing:
         err = quote("You have already marked attendance for this class.")
-        return RedirectResponse(url=f"/student?msg={err}&msg_type=error", status_code=status.HTTP_303_SEE_OTHER)
+        return RedirectResponse(
+            url=f"/student?msg={err}&msg_type=error",
+            status_code=status.HTTP_303_SEE_OTHER,
+        )
 
     now = datetime.now(timezone.utc)
     computed_status = "late" if now.time() > class_session.cutoff_time else "present"
@@ -281,8 +305,12 @@ def student_mark_attendance(
     db.add(log)
     db.commit()
 
-    msg = quote(f"Marked {computed_status.upper()} for {class_session.course_code} (Pending teacher review).")
-    return RedirectResponse(url=f"/student?msg={msg}", status_code=status.HTTP_303_SEE_OTHER)
+    msg = quote(
+        f"Marked {computed_status.upper()} for {class_session.course_code} (Pending teacher review)."
+    )
+    return RedirectResponse(
+        url=f"/student?msg={msg}", status_code=status.HTTP_303_SEE_OTHER
+    )
 
 
 # ==========================================
@@ -319,7 +347,9 @@ def login_submit(
 ):
     teacher = (
         db.query(models.User)
-        .filter(models.User.email == email.strip().lower(), models.User.role == "teacher")
+        .filter(
+            models.User.email == email.strip().lower(), models.User.role == "teacher"
+        )
         .first()
     )
     if not teacher or not verify_password(password, teacher.password_hash):
@@ -378,7 +408,9 @@ def admin_dashboard(
                     "user": student,
                     "log": log,
                     "status": log.status if log else "unmarked",
-                    "check_in": log.check_in_time.strftime("%H:%M") if (log and log.check_in_time) else "—",
+                    "check_in": log.check_in_time.strftime("%H:%M")
+                    if (log and log.check_in_time)
+                    else "—",
                 }
             )
 
@@ -429,7 +461,11 @@ def web_toggle_session(
     target_date: date = Form(...),
     db: Session = Depends(get_db),
 ):
-    s = db.query(models.ClassSession).filter(models.ClassSession.id == session_id).first()
+    s = (
+        db.query(models.ClassSession)
+        .filter(models.ClassSession.id == session_id)
+        .first()
+    )
     if s:
         s.is_open = not s.is_open
         db.commit()
@@ -439,13 +475,19 @@ def web_toggle_session(
     )
 
 
-@app.post("/web/sessions/{session_id}/verify-all", dependencies=[Depends(require_teacher)])
+@app.post(
+    "/web/sessions/{session_id}/verify-all", dependencies=[Depends(require_teacher)]
+)
 def web_verify_all(
     session_id: int,
     target_date: date = Form(...),
     db: Session = Depends(get_db),
 ):
-    logs = db.query(models.AttendanceLog).filter(models.AttendanceLog.session_id == session_id).all()
+    logs = (
+        db.query(models.AttendanceLog)
+        .filter(models.AttendanceLog.session_id == session_id)
+        .all()
+    )
     for log in logs:
         log.verified = True
     db.commit()
@@ -482,7 +524,9 @@ def web_create_student(
     )
     db.commit()
     msg = quote(f"Registered student {name.strip()}.")
-    return RedirectResponse(url=f"/dashboard?msg={msg}", status_code=status.HTTP_303_SEE_OTHER)
+    return RedirectResponse(
+        url=f"/dashboard?msg={msg}", status_code=status.HTTP_303_SEE_OTHER
+    )
 
 
 @app.post("/web/override", dependencies=[Depends(require_teacher)])
@@ -495,7 +539,10 @@ def web_override_attendance(
 ):
     log = (
         db.query(models.AttendanceLog)
-        .filter(models.AttendanceLog.user_id == user_id, models.AttendanceLog.session_id == session_id)
+        .filter(
+            models.AttendanceLog.user_id == user_id,
+            models.AttendanceLog.session_id == session_id,
+        )
         .first()
     )
     now = datetime.now(timezone.utc)
@@ -527,30 +574,50 @@ def web_override_attendance(
 
 
 # ==========================================
-# Reporting & CSV Export
+# Statistical Analysis & CSV Export
 # ==========================================
-def compute_attendance_summary(db: Session, start_date: date, end_date: date):
-    students = db.query(models.User).filter(models.User.role == "student").order_by(models.User.name).all()
+def compute_attendance_summary(
+    db: Session,
+    start_date: date,
+    end_date: date,
+    defaulters_only: bool = False,
+):
+    students = (
+        db.query(models.User)
+        .filter(models.User.role == "student")
+        .order_by(models.User.name)
+        .all()
+    )
     sessions = (
         db.query(models.ClassSession)
-        .filter(models.ClassSession.date >= start_date, models.ClassSession.date <= end_date)
+        .filter(
+            models.ClassSession.date >= start_date, models.ClassSession.date <= end_date
+        )
+        .order_by(models.ClassSession.date.asc())
         .all()
     )
     logs = (
         db.query(models.AttendanceLog)
-        .filter(models.AttendanceLog.date >= start_date, models.AttendanceLog.date <= end_date)
+        .filter(
+            models.AttendanceLog.date >= start_date,
+            models.AttendanceLog.date <= end_date,
+        )
         .all()
     )
 
     total_classes = len(sessions)
     logs_by_user = {}
+    logs_by_session = {}
     for log in logs:
         logs_by_user.setdefault(log.user_id, []).append(log)
+        logs_by_session.setdefault(log.session_id, []).append(log)
 
+    # 1. Per-Student Metrics (Attendance Rate, Punctuality Ratio, Defaulter Status)
     summary = []
     total_attended = 0
     total_late = 0
     verified_count = sum(1 for l in logs if l.verified)
+    defaulter_count = 0
 
     for student in students:
         s_logs = logs_by_user.get(student.id, [])
@@ -561,20 +628,72 @@ def compute_attendance_summary(db: Session, start_date: date, end_date: date):
 
         attended = present_cnt + late_cnt
         rate = round((attended / total_classes) * 100, 1) if total_classes > 0 else 0.0
+        punctuality = round((present_cnt / attended) * 100, 1) if attended > 0 else 0.0
+        is_defaulter = total_classes > 0 and rate < DEFAULTER_THRESHOLD
+
+        if is_defaulter:
+            defaulter_count += 1
 
         total_attended += attended
         total_late += late_cnt
 
-        summary.append(
+        row = {
+            "name": student.name,
+            "email": student.email,
+            "present": present_cnt,
+            "late": late_cnt,
+            "absent": absent_cnt,
+            "verified": verified_cnt,
+            "rate": rate,
+            "punctuality": punctuality,
+            "is_defaulter": is_defaulter,
+        }
+        if not defaulters_only or is_defaulter:
+            summary.append(row)
+
+    # 2. Course-Wise Breakdown
+    course_stats = {}
+    for s in sessions:
+        c = course_stats.setdefault(
+            s.course_code, {"sessions": 0, "present": 0, "late": 0}
+        )
+        c["sessions"] += 1
+        s_logs = logs_by_session.get(s.id, [])
+        c["present"] += sum(1 for l in s_logs if l.status == "present")
+        c["late"] += sum(1 for l in s_logs if l.status == "late")
+
+    num_students = max(len(students), 1)
+    course_breakdown = []
+    for code, data in sorted(course_stats.items()):
+        possible_c = data["sessions"] * num_students
+        attended_c = data["present"] + data["late"]
+        c_rate = round((attended_c / possible_c) * 100, 1) if possible_c > 0 else 0.0
+        course_breakdown.append(
             {
-                "name": student.name,
-                "email": student.email,
-                "present": present_cnt,
-                "late": late_cnt,
-                "absent": absent_cnt,
-                "verified": verified_cnt,
-                "rate": rate,
+                "course_code": code,
+                "sessions": data["sessions"],
+                "rate": c_rate,
             }
+        )
+
+    # 3. Daily Trend Series (for Chart.js)
+    daily_map = {}
+    for s in sessions:
+        d_str = s.date.isoformat()
+        d_entry = daily_map.setdefault(d_str, {"present": 0, "late": 0, "sessions": 0})
+        d_entry["sessions"] += 1
+        s_logs = logs_by_session.get(s.id, [])
+        d_entry["present"] += sum(1 for l in s_logs if l.status == "present")
+        d_entry["late"] += sum(1 for l in s_logs if l.status == "late")
+
+    trend_labels = sorted(daily_map.keys())
+    trend_rates = []
+    for d_str in trend_labels:
+        entry = daily_map[d_str]
+        possible_d = entry["sessions"] * num_students
+        att_d = entry["present"] + entry["late"]
+        trend_rates.append(
+            round((att_d / possible_d) * 100, 1) if possible_d > 0 else 0.0
         )
 
     possible = len(students) * total_classes
@@ -585,8 +704,15 @@ def compute_attendance_summary(db: Session, start_date: date, end_date: date):
         "overall_rate": overall_rate,
         "total_late": total_late,
         "verified_count": verified_count,
+        "defaulter_count": defaulter_count,
     }
-    return summary, kpis
+    charts = {
+        "course_labels": [c["course_code"] for c in course_breakdown],
+        "course_rates": [c["rate"] for c in course_breakdown],
+        "trend_labels": trend_labels,
+        "trend_rates": trend_rates,
+    }
+    return summary, kpis, course_breakdown, charts
 
 
 @app.get("/reports", response_class=HTMLResponse)
@@ -594,13 +720,16 @@ def reports_page(
     request: Request,
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
+    defaulters_only: bool = False,
     teacher: models.User = Depends(require_teacher),
     db: Session = Depends(get_db),
 ):
     today = datetime.now(timezone.utc).date()
     s_date = start_date or (today - timedelta(days=30))
     e_date = end_date or today
-    summary, kpis = compute_attendance_summary(db, s_date, e_date)
+    summary, kpis, course_breakdown, charts = compute_attendance_summary(
+        db, s_date, e_date, defaulters_only=defaulters_only
+    )
 
     return templates.TemplateResponse(
         request=request,
@@ -610,8 +739,12 @@ def reports_page(
             "student_user": None,
             "start_date": s_date.isoformat(),
             "end_date": e_date.isoformat(),
+            "defaulters_only": defaulters_only,
+            "threshold": DEFAULTER_THRESHOLD,
             "summary": summary,
             "kpis": kpis,
+            "course_breakdown": course_breakdown,
+            "charts": charts,
         },
     )
 
@@ -620,42 +753,51 @@ def reports_page(
 def export_attendance_csv(
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
+    defaulters_only: bool = False,
     db: Session = Depends(get_db),
 ):
     today = datetime.now(timezone.utc).date()
     s_date = start_date or (today - timedelta(days=30))
     e_date = end_date or today
 
-    users = {u.id: u for u in db.query(models.User).all()}
-    sessions = {s.id: s for s in db.query(models.ClassSession).all()}
-    logs = (
-        db.query(models.AttendanceLog)
-        .filter(models.AttendanceLog.date >= s_date, models.AttendanceLog.date <= e_date)
-        .order_by(models.AttendanceLog.date.desc(), models.AttendanceLog.session_id)
-        .all()
+    summary, _, _, _ = compute_attendance_summary(
+        db, s_date, e_date, defaulters_only=defaulters_only
     )
 
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["Date", "Course Code", "Class Title", "Student Name", "Email", "Status", "Verified", "Check-In (UTC)"])
+    writer.writerow(
+        [
+            "Student Name",
+            "Email",
+            "Present",
+            "Late",
+            "Absent",
+            "Verified Entries",
+            "Attendance Rate (%)",
+            "Punctuality Ratio (%)",
+            "Standing (<75% Defaulter)",
+        ]
+    )
 
-    for log in logs:
-        user = users.get(log.user_id)
-        sess = sessions.get(log.session_id)
-        in_str = log.check_in_time.strftime("%Y-%m-%d %H:%M:%S") if log.check_in_time else ""
-        writer.writerow([
-            log.date.isoformat(),
-            sess.course_code if sess else "",
-            sess.title if sess else "",
-            user.name if user else "Unknown",
-            user.email if user else "",
-            log.status,
-            "Yes" if log.verified else "No",
-            in_str,
-        ])
+    for item in summary:
+        writer.writerow(
+            [
+                item["name"],
+                item["email"],
+                item["present"],
+                item["late"],
+                item["absent"],
+                item["verified"],
+                item["rate"],
+                item["punctuality"],
+                "DEFAULTER" if item["is_defaulter"] else "Good Standing",
+            ]
+        )
 
     output.seek(0)
-    filename = f"class_attendance_{s_date.isoformat()}_to_{e_date.isoformat()}.csv"
+    prefix = "defaulters" if defaulters_only else "attendance_summary"
+    filename = f"{prefix}_{s_date.isoformat()}_to_{e_date.isoformat()}.csv"
     return StreamingResponse(
         iter([output.getvalue()]),
         media_type="text/csv",
@@ -673,7 +815,9 @@ def export_attendance_csv(
     dependencies=[Depends(require_api_key)],
 )
 def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
-    existing = db.query(models.User).filter(models.User.email == user.email.lower()).first()
+    existing = (
+        db.query(models.User).filter(models.User.email == user.email.lower()).first()
+    )
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
     db_user = models.User(
@@ -688,7 +832,11 @@ def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
     return db_user
 
 
-@app.get("/users/", response_model=List[schemas.UserResponse], dependencies=[Depends(require_api_key)])
+@app.get(
+    "/users/",
+    response_model=List[schemas.UserResponse],
+    dependencies=[Depends(require_api_key)],
+)
 def list_users(db: Session = Depends(get_db)):
     return db.query(models.User).all()
 
